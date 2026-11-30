@@ -2,17 +2,45 @@ import OMAStatements.S_mo_223803
 
 open Polynomial OMA.S_mo_223803
 
+lemma coeff_one_sub_X_pow {R : Type*} [CommRing R] (j k : ℕ) :
+    ((1 - X : R[X]) ^ j).coeff k = (-1 : R) ^ k * j.choose k := by
+  have h1 : (1 - X : R[X]) = C (-1 : R) * (X + C (-1 : R)) := by
+    simp [mul_add, map_neg]; ring
+  rw [h1, mul_pow, ← map_pow, coeff_C_mul, coeff_X_add_C_pow]
+  by_cases h : k ≤ j
+  · have hj : (-1 : R) ^ j = (-1) ^ k * (-1) ^ (j - k) := by
+      rw [← pow_add, Nat.add_sub_cancel' h]
+    have h2 : (-1 : R) ^ (j - k) * (-1 : R) ^ (j - k) = 1 := by
+      rw [← pow_add, ← two_mul, pow_mul, neg_one_sq, one_pow]
+    rw [hj]
+    calc (-1 : R)^k * (-1)^(j-k) * ((-1)^(j-k) * ↑(j.choose k))
+        = (-1)^k * (((-1)^(j-k) * (-1)^(j-k)) * ↑(j.choose k)) := by ring
+      _ = (-1)^k * (1 * ↑(j.choose k)) := by rw [h2]
+      _ = _ := by ring
+  · simp [Nat.choose_eq_zero_of_lt (by omega : j < k)]
+
+lemma coeff_mir_X {p i k : ℕ} :
+    (mir p i X).coeff k = if k ∈ Finset.Icc 1 (p - 1) then (k : ZMod p) ^ (i - 1) else 0 := by
+  simp only [mir, finsetSum_coeff, coeff_C_mul_X_pow]
+  simp
+
+lemma coeff_mir_1X {p i k : ℕ} :
+    (mir p i (1 - X)).coeff k =
+      ∑ j ∈ Finset.Icc 1 (p - 1), (j : ZMod p) ^ (i - 1) * ((-1 : ZMod p) ^ k * j.choose k) := by
+  simp only [mir, finsetSum_coeff, coeff_C_mul, coeff_one_sub_X_pow]
+
 lemma mir_natDegree_le {p i : ℕ} (hNT : Nontrivial (ZMod p)) (Y : (ZMod p)[X])
     (hY : Y.natDegree ≤ 1) (hp : 1 ≤ p) : (mir p i Y).natDegree ≤ p - 1 := by
   haveI := hNT
   simp only [mir]
-  refine Polynomial.natDegree_sum_le_of_forall_le (fun k : ℕ => C ((k : ZMod p) ^ (i - 1)) * Y ^ k) ?_
+  refine Polynomial.natDegree_sum_le_of_forall_le _
+    (fun k : ℕ => C ((k : ZMod p) ^ (i - 1)) * Y ^ k) ?_
   intro k hk
   rw [Finset.mem_Icc] at hk
   calc (C ((k : ZMod p) ^ (i - 1)) * Y ^ k).natDegree
       ≤ (C ((k : ZMod p) ^ (i - 1))).natDegree + (Y ^ k).natDegree := natDegree_mul_le
     _ ≤ 0 + k * Y.natDegree := add_le_add (natDegree_C _).le natDegree_pow_le
-    _ ≤ k * 1 := Nat.add_le_add_left (Nat.mul_le_mul_left k hY) 0
+    _ ≤ k * 1 := by rw [Nat.zero_add]; exact Nat.mul_le_mul_left k hY
     _ = k := Nat.mul_one k
     _ ≤ p - 1 := hk.2
 
@@ -69,7 +97,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_223803.main := by
   all_goals
     refine mirRel_of_coeffs (by norm_num) ?_
     intro n hn
+    norm_num at hn
     interval_cases n <;>
-      simp [mir, coeff_mul, coeff_X_pow, ← Nat.cast_pow, pow_two, coeff_sub, coeff_neg,
-        coeff_add] <;>
+      simp [pow_two, coeff_mul, coeff_sub, coeff_neg, coeff_X_pow, coeff_one, coeff_mir_X,
+        coeff_mir_1X] <;>
       decide
