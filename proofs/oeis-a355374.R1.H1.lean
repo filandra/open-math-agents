@@ -1,0 +1,7 @@
+import OMAReductions.R_oeis_a355374_R1
+
+-- Step oeis-a355374.R1.H1
+-- Credit: @filandra
+
+theorem OMA.solution : OMA.R_oeis_a355374_R1.H1 :=
+  OMA.R_oeis_a355374_R1.prime_count_estimate
