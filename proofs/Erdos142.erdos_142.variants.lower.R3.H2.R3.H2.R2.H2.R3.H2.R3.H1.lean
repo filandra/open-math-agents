@@ -1,196 +1,126 @@
+-- Step Erdos142.erdos_142.variants.lower.R3.H2.R3.H2.R2.H2.R3.H2.R3.H1
+-- Credit: @filandra (clone of merged proof of Erdos142.erdos_142.variants.lower.R3.H2.R2.H2.R1.H2.R2.H2.R1.H2)
+
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3
+import Mathlib
 
--- Step Erdos142.erdos_142.variants.lower.R3.H2.R3.H2.R2.H2.R3.H2.R3.H1: hypothesis H1 of reduction Erdos142.erdos_142.variants.lower.R3.H2.R3.H2.R2.H2.R3.H2.R3
--- Credit: @dogaozden
+/-!
+# Progression-free subsets of ZMod p are no larger than progression-free subsets of [1, p]
 
-namespace ODStep_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3_H1
+Step H1 of reduction R1.H2.R1.H1.R1.H2.R2.H1.R3 of Erdős 142 (reduction by @DPS0340): for
+k ≥ 2 and p > 0, a subset E of ZMod p containing no a + i d, i < k, with d ≠ 0 has at most
+r_k(p) elements.
 
-open EuclideanGeometry 
-open scoped BigOperators Classical
+Proof. Let S be the set of representatives x.val + 1 in [1, p] of the elements of E, so
+|S| = |E|. An integer progression a + i d, i < k, with d > 0 inside S has d < p (its first two
+terms lie in [1, p]), so reducing mod p gives a progression in E with step d ≠ 0 mod p. Hence
+S has no k-term progression of positive step and |S| ≤ r_k(p) by the definition of r_k.
 
-/-! Opus-D (@dogaozden): basic facts about `Erdos142.r` (max AP-free subset of `[1, N]`). -/
+The lemmas apFree_iff and card_le_r are copied from reduction R3 of Erdős 142
+(credit @mucoucah).
+-/
 
-private lemma od_free_empty (k : ℕ) : ((∅ : Finset ℕ) : Set ℕ).IsAPOfLengthFree (k : ℕ∞) := by
-  intro t ht hap
-  have h0 : t = ∅ := Set.subset_empty_iff.mp (by simpa using ht)
-  subst h0
-  obtain ⟨a, d, hc, -⟩ := hap
-  rw [← hc]
-  change Set.encard (∅ : Set ℕ) ≤ 1
-  simp
+namespace OMAModLift
 
-private lemma od_free_mono {s t : Set ℕ} {l : ℕ∞} (h : t ⊆ s) (hs : s.IsAPOfLengthFree l) :
-    t.IsAPOfLengthFree l :=
-  fun u hu hap => hs u (hu.trans h) hap
+open Erdos142
 
-private lemma od_ap_shift {t : Set ℕ} {l : ℕ∞} (c : ℕ) (h : t.IsAPOfLength l) :
-    ((· + c) '' t).IsAPOfLength l := by
-  obtain ⟨a, d, hcard, heq⟩ := h
-  refine ⟨a + c, d, ?_, ?_⟩
-  · rw [← hcard]
-    first
-    | exact (add_left_injective c).encard_image t
-    | exact Function.Injective.encard_image (add_left_injective c) t
-    | (change Set.encard _ = Set.encard _; exact (add_left_injective c).encard_image t)
-  · rw [heq]
-    ext x
-    simp only [Set.mem_image, Set.mem_setOf_eq]
-    constructor
-    · rintro ⟨y, ⟨n, hn, rfl⟩, rfl⟩
-      exact ⟨n, hn, by simp only [smul_eq_mul]; ring⟩
-    · rintro ⟨n, hn, rfl⟩
-      exact ⟨a + n • d, ⟨n, hn, rfl⟩, by simp only [smul_eq_mul]; ring⟩
+lemma apFree_iff {A : Set ℕ} {k : ℕ} (hk : 1 < k) :
+    A.IsAPOfLengthFree k ↔ ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ A := by
+  have hk' : (1 : ℕ∞) < (k : ℕ∞) := by exact_mod_cast hk
+  constructor
+  · rintro hA ⟨a, d, hd, hterms⟩
+    let f (i : ℕ) := a + i * d
+    let T := (Finset.range k).image f
+    have hf : Function.Injective f := fun i j hij =>
+      Nat.eq_of_mul_eq_mul_right hd (Nat.add_left_cancel hij)
+    have hT : ((T : Finset ℕ) : Set ℕ) = {a + n • d | (n : ℕ) (_ : n < (k : ℕ∞))} := by
+      ext x
+      simp [T, f]
+    have hcard : T.card = k := by simp [T, Finset.card_image_of_injective _ hf]
+    have hsub : (T : Set ℕ) ⊆ A := by
+      intro x hx
+      obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hx
+      exact hterms i (Finset.mem_range.mp hi)
+    exact hk'.not_ge (hA _ hsub ⟨a, d, by simp [hcard], hT⟩)
+  · intro hno T hsub hT
+    obtain ⟨a, d, hcard, hterms⟩ := hT
+    have hmem (i : ℕ) (hi : i < k) : a + i * d ∈ T := by
+      rw [hterms]
+      exact ⟨i, by exact_mod_cast hi, by simp⟩
+    have hd : 0 < d := by
+      by_contra! h
+      have he : d = 0 := Nat.eq_zero_of_le_zero h
+      have hs : T = {a} := by
+        apply Set.Subset.antisymm
+        · rw [hterms, he]
+          rintro _ ⟨i, -, rfl⟩
+          simp
+        · apply Set.singleton_subset_iff.mpr
+          simpa using hmem 0 (by omega)
+      rw [hs] at hcard
+      exact hk'.ne (by simpa using hcard)
+    exact (hno ⟨a, d, hd, fun i hi => hsub (hmem i hi)⟩).elim
 
-private lemma od_r_le {k N : ℕ} {S : Finset ℕ} (hS : S ⊆ Finset.Icc 1 N)
-    (hf : (S : Set ℕ).IsAPOfLengthFree (k : ℕ∞)) : S.card ≤ Erdos142.r k N := by
-  show S.card ≤ Set.IsAPOfLengthFree.maxCard k N
-  unfold Set.IsAPOfLengthFree.maxCard
-  apply le_csSup
-  · refine ⟨N, ?_⟩
-    rintro x ⟨T, hT, -, rfl⟩
-    simpa using Finset.card_le_card hT
-  · exact ⟨S, hS, hf, rfl⟩
+lemma card_le_r {k N : ℕ} {S : Finset ℕ} (hS : S ⊆ Finset.Icc 1 N)
+    (hf : (S : Set ℕ).IsAPOfLengthFree k) : S.card ≤ r k N := by
+  unfold r Set.IsAPOfLengthFree.maxCard
+  refine le_csSup ?_ ⟨S, hS, hf, rfl⟩
+  refine ⟨N, ?_⟩
+  rintro _ ⟨U, hU, -, rfl⟩
+  simpa using Finset.card_le_card hU
 
-private lemma od_r_leN (k N : ℕ) : Erdos142.r k N ≤ N := by
-  show Set.IsAPOfLengthFree.maxCard k N ≤ _
-  unfold Set.IsAPOfLengthFree.maxCard
-  apply csSup_le
-  · exact ⟨0, ∅, Finset.empty_subset _, od_free_empty k, rfl⟩
-  · rintro x ⟨S, hS, -, rfl⟩
-    simpa using Finset.card_le_card hS
-
-private lemma od_r_mono (k : ℕ) {N N' : ℕ} (h : N ≤ N') : Erdos142.r k N ≤ Erdos142.r k N' := by
-  show Set.IsAPOfLengthFree.maxCard k N ≤ _
-  conv_lhs => unfold Set.IsAPOfLengthFree.maxCard
-  apply csSup_le
-  · exact ⟨0, ∅, Finset.empty_subset _, od_free_empty k, rfl⟩
-  · rintro x ⟨S, hS, hf, rfl⟩
-    exact od_r_le (hS.trans (Finset.Icc_subset_Icc le_rfl h)) hf
-
-private lemma od_r_add (k n m : ℕ) : Erdos142.r k (n + m) ≤ Erdos142.r k n + Erdos142.r k m := by
-  show Set.IsAPOfLengthFree.maxCard k (n + m) ≤ _
-  conv_lhs => unfold Set.IsAPOfLengthFree.maxCard
-  apply csSup_le
-  · exact ⟨0, ∅, Finset.empty_subset _, od_free_empty k, rfl⟩
-  · rintro x ⟨S, hS, hf, rfl⟩
-    have hsplit : (S.filter (fun x => x ≤ n)).card + (S.filter (fun x => ¬ x ≤ n)).card = S.card := by
-      first
-      | exact Finset.card_filter_add_card_filter_not (s := S) (fun x => x ≤ n)
-      | exact Finset.filter_card_add_filter_neg_card_eq_card (fun x => x ≤ n)
-      | exact Finset.card_filter_add_card_filter_compl (s := S) (fun x => x ≤ n)
-    have h1 : (S.filter (fun x => x ≤ n)).card ≤ Erdos142.r k n := by
-      apply od_r_le
-      · intro x hx
-        obtain ⟨hxS, hxn⟩ := Finset.mem_filter.mp hx
-        have := Finset.mem_Icc.mp (hS hxS)
-        exact Finset.mem_Icc.mpr ⟨this.1, hxn⟩
-      · refine od_free_mono ?_ hf
-        intro x hx
-        exact Finset.mem_coe.mpr (Finset.mem_filter.mp (Finset.mem_coe.mp hx)).1
-    have h2 : (S.filter (fun x => ¬ x ≤ n)).card ≤ Erdos142.r k m := by
-      have hinj : Set.InjOn (fun x => x - n) ((S.filter (fun x => ¬ x ≤ n) : Finset ℕ) : Set ℕ) := by
-        intro a ha b hb hab
-        have h1 := (Finset.mem_filter.mp (Finset.mem_coe.mp ha)).2
-        have h2 := (Finset.mem_filter.mp (Finset.mem_coe.mp hb)).2
-        simp only at hab
-        omega
-      rw [← Finset.card_image_of_injOn hinj]
-      apply od_r_le
-      · intro y hy
-        obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hy
-        have h := Finset.mem_filter.mp hx
-        have := Finset.mem_Icc.mp (hS h.1)
-        rw [Finset.mem_Icc]
-        omega
-      · intro t ht hap
-        apply hf ((· + n) '' t)
-        · rintro _ ⟨y, hy, rfl⟩
-          have hy' := ht hy
-          rw [Finset.coe_image] at hy'
-          obtain ⟨x, hx, rfl⟩ := hy'
-          have h := Finset.mem_filter.mp (Finset.mem_coe.mp hx)
-          have hx' : x - n + n = x := by omega
-          show x - n + n ∈ (S : Set ℕ)
-          rw [hx']
-          exact Finset.mem_coe.mpr h.1
-        · exact od_ap_shift n hap
-    omega
-
-private lemma od_r_mul (k q b : ℕ) : Erdos142.r k (q * b) ≤ q * Erdos142.r k b := by
-  induction q with
-  | zero => simpa using od_r_leN k 0
-  | succ q ih =>
-    rw [add_mul, one_mul, add_mul, one_mul]
-    exact (od_r_add k _ _).trans (Nat.add_le_add_right ih _)
-
-theorem leaf : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3.H1 := by
-  unfold OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3.H1
-  intro k p hk hp E hE
+/-- A subset of ZMod p with no k-term progression of nonzero step has at most r_k(p) elements:
+its set of representatives in [1, p] has no integer progression of positive step. -/
+theorem modbound (k p : ℕ) (hk : 2 ≤ k) (hp : 0 < p) (E : Finset (ZMod p))
+    (hE : ¬ ∃ a d : ZMod p, d ≠ 0 ∧ ∀ i : ℕ, i < k → a + (i : ZMod p) * d ∈ E) :
+    E.card ≤ Erdos142.r k p := by
+  haveI : NeZero p := ⟨hp.ne'⟩
   classical
-  haveI : NeZero p := ⟨by omega⟩
-  have hcard : (E.image (fun x : ZMod p => x.val + 1)).card = E.card := by
+  obtain ⟨S, hSdef⟩ : ∃ S : Finset ℕ, S = E.image (fun x : ZMod p => x.val + 1) := ⟨_, rfl⟩
+  have hcard : S.card = E.card := by
+    rw [hSdef]
     apply Finset.card_image_of_injective
     intro x y hxy
-    have h : x.val = y.val := by simpa using hxy
-    exact ZMod.val_injective p h
-  rw [← hcard]
-  apply od_r_le
-  · intro y hy
-    obtain ⟨x, -, rfl⟩ := Finset.mem_image.mp hy
-    have := ZMod.val_lt x
-    simp only [Finset.mem_Icc]
+    exact ZMod.val_injective p (Nat.add_right_cancel hxy)
+  have hS : S ⊆ Finset.Icc 1 p := by
+    intro s hs
+    rw [hSdef, Finset.mem_image] at hs
+    obtain ⟨x, _, rfl⟩ := hs
+    have h := ZMod.val_lt x
+    rw [Finset.mem_Icc]
     omega
-  · intro t ht hap
-    obtain ⟨a, d, htc0, heq⟩ := hap
-    have htc : t.encard = (k : ℕ∞) := htc0
-    have mem : ∀ n : ℕ, n < k → a + n * d ∈ E.image (fun x : ZMod p => x.val + 1) := by
-      intro n hn
-      have hmt : a + n * d ∈ t := by
-        rw [heq]
-        exact ⟨n, by exact_mod_cast hn, by simp [smul_eq_mul]⟩
-      exact Finset.mem_coe.mp (ht hmt)
-    have hd : d ≠ 0 := by
-      rintro rfl
-      have hsub : t ⊆ {a} := by
-        rw [heq]
-        rintro x ⟨n, -, rfl⟩
-        simp
-      have h1 : t.encard ≤ ({a} : Set ℕ).encard := by
-        first
-          | exact Set.encard_le_encard hsub
-          | exact Set.encard_le_card hsub
-          | exact Set.encard_mono hsub
-      rw [htc, Set.encard_singleton] at h1
-      have : k ≤ 1 := by exact_mod_cast h1
+  have hfree : (S : Set ℕ).IsAPOfLengthFree k := by
+    rw [apFree_iff (by omega)]
+    rintro ⟨a, d, hd, hterms⟩
+    have hmem : ∀ i < k, ∃ x ∈ E, x.val + 1 = a + i * d := by
+      intro i hi
+      have h := hterms i hi
+      rw [Finset.mem_coe, hSdef, Finset.mem_image] at h
+      exact h
+    obtain ⟨x0, hx0, e0⟩ := hmem 0 (by omega)
+    obtain ⟨x1, hx1, e1⟩ := hmem 1 (by omega)
+    have hdp : d < p := by
+      have h := ZMod.val_lt x1
       omega
-    have bound : ∀ n, n < k → 1 ≤ a + n * d ∧ a + n * d ≤ p := by
-      intro n hn
-      obtain ⟨x, -, hx⟩ := Finset.mem_image.mp (mem n hn)
-      have := ZMod.val_lt x
-      omega
-    have h0 := bound 0 (by omega)
-    have h1 := bound 1 (by omega)
-    simp only [zero_mul, one_mul, add_zero] at h0 h1
-    have hD : ((d : ℕ) : ZMod p) ≠ 0 := by
-      intro h
-      rw [CharP.cast_eq_zero_iff (ZMod p) p] at h
-      have := Nat.le_of_dvd (by omega) h
-      omega
-    exfalso
     apply hE
-    refine ⟨((a - 1 : ℕ) : ZMod p), ((d : ℕ) : ZMod p), hD, fun i hi => ?_⟩
-    obtain ⟨x, hxE, hx⟩ := Finset.mem_image.mp (mem i hi)
-    have hxv : x.val = (a - 1) + i * d := by omega
-    have hxeq : x = ((a - 1 : ℕ) : ZMod p) + ((i : ℕ) : ZMod p) * ((d : ℕ) : ZMod p) := by
-      have hc : ((x.val : ℕ) : ZMod p) = x := by
-        first
-          | exact ZMod.natCast_zmod_val x
-          | exact ZMod.natCast_val_eq_self x
-          | simp
-      rw [← hc, hxv, Nat.cast_add, Nat.cast_mul]
-    rw [← hxeq]
-    exact hxE
+    refine ⟨x0, (d : ZMod p), ?_, ?_⟩
+    · intro h0
+      have h1 := (ZMod.natCast_eq_zero_iff d p).mp h0
+      have h2 := Nat.le_of_dvd hd h1
+      omega
+    · intro i hi
+      obtain ⟨x, hx, e⟩ := hmem i hi
+      have hv : x.val = x0.val + i * d := by omega
+      have hc : ((x0.val + i * d : ℕ) : ZMod p) = x0 + (i : ZMod p) * (d : ZMod p) := by
+        rw [Nat.cast_add, Nat.cast_mul, ZMod.natCast_zmod_val]
+      have hxe : x = x0 + (i : ZMod p) * (d : ZMod p) := by
+        rw [← ZMod.natCast_zmod_val x, hv, hc]
+      rw [← hxe]
+      exact hx
+  rw [← hcard]
+  exact card_le_r hS hfree
 
-end ODStep_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3_H1
+end OMAModLift
 
-theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3.H1 := ODStep_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3_H1.leaf
+theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R2_H2_R3_H2_R3.H1 :=
+  fun k p hk hp E hE => OMAModLift.modbound k p hk hp E hE
