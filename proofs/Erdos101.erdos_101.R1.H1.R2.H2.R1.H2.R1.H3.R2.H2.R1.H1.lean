@@ -1,7 +1,10 @@
+-- Step Erdos101.erdos_101.R1.H1.R2.H2.R1.H2.R1.H3.R2.H2.R1.H1
+-- Credit: @filandra (clone of merged proof of Erdos101.erdos_101.R3.H2.R2.H2.R3.H2.R1.H3.R1.H3.R1.H1)
+
 import OMAReductions.R_Erdos101_erdos_101_R1_H1_R2_H2_R1_H2_R1_H3_R2_H2_R1
 
 /-!
-# Proof of Erdos101.erdos_101.R1.H1.R2.H2.R1.H2.R1.H3.R2.H2.R1.H1
+# Proof of Erdos101.erdos_101.R3.H2.R2.H2.R3.H2.R1.H3.R1.H3.R1.H1
 
 Parallel-pencil four-point line bounds for slopes `1` and `-1`: distinct lines of fixed slope
 have disjoint 4-element intersections with `V`, yielding `4 * |G_s| ≤ |V|` for each slope.
