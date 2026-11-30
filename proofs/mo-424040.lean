@@ -1,7 +1,6 @@
 import OMAStatements.S_mo_424040
 
-set_option maxRecDepth 200000 in
-theorem OMA.solution : type_of% @OMA.S_mo_424040.main := by
+set_option maxRecDepth 200000 in theorem OMA.solution : type_of% @OMA.S_mo_424040.main := by
   intro n hn
   rw [Finset.mem_Icc] at hn
   obtain ⟨h1, h2⟩ := hn
